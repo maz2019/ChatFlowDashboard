@@ -66,7 +66,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const message = await storage.createMessage(validatedData);
 
       // 👇 Add this block
-        await fetch("https://automation.melazhary.xyz/webhook/7706311c-46e5-44c8-a8c6-81d80af87292", {
+        await fetch("https://automation.melazhary.xyz/webhook-test/7706311c-46e5-44c8-a8c6-81d80af87292", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
