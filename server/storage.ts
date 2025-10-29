@@ -196,6 +196,7 @@ export class MemStorage implements IStorage {
       id,
       customerId: insertConversation.customerId,
       platform: insertConversation.platform,
+      instanceName: insertConversation.instanceName ?? null,
       status: insertConversation.status ?? "active",
       lastMessage: insertConversation.lastMessage ?? null,
       lastMessageTime: insertConversation.lastMessageTime ?? new Date(),

@@ -16,6 +16,7 @@ const webhookMessageSchema = z.object({
   customerName: z.string(),
   content: z.string(),
   customerAvatar: z.string().optional(),
+  instanceName: z.string().optional(),
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -142,12 +143,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const newConv = await storage.createConversation({
           customerId: customer.id,
           platform: validatedData.platform,
+          instanceName: validatedData.instanceName ?? null,
           status: "active",
           lastMessage: validatedData.content,
           lastMessageTime: new Date(),
           unreadCount: 1,
         });
         conversation = await storage.getConversation(newConv.id);
+      } else if (validatedData.instanceName && !conversation.instanceName) {
+        // Update conversation with instanceName if it doesn't have one
+        await storage.updateConversation(conversation.id, {
+          instanceName: validatedData.instanceName,
+        });
       }
 
       // Create the message
@@ -198,13 +205,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         read: true,
       });
 
-      // Return data that n8n can use to send the message
+      // Return data that n8n/Evolution API can use to send the message
       res.status(200).json({
         success: true,
         message,
         sendTo: {
+          instanceName: conversation.instanceName || "default-instance",
+          recipientNumber: conversation.customer.platformId,
+          message: content,
           platform: conversation.platform,
-          platformId: conversation.customer.platformId,
           customerName: conversation.customer.name,
         },
       });
