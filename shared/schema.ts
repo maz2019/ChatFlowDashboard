@@ -24,6 +24,7 @@ export const customers = pgTable("customers", {
   platformId: text("platform_id").notNull(),
   avatar: text("avatar"),
   status: text("status").notNull().default("offline"),
+  sentiment: text("sentiment"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -75,6 +76,7 @@ export type Message = typeof messages.$inferSelect;
 export type Platform = "whatsapp" | "telegram" | "instagram";
 export type ConversationStatus = "active" | "closed";
 export type MessageSender = "customer" | "agent";
+export type Sentiment = "satisfied" | "unsatisfied" | "neutral";
 
 export interface ConversationWithCustomer extends Conversation {
   customer: Customer;
@@ -95,6 +97,7 @@ export interface WebhookMessage {
   content: string;
   customerAvatar?: string;
   instanceName?: string;
+  sentiment?: Sentiment;
 }
 
 export interface WebhookSendResponse {
