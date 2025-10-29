@@ -31,19 +31,18 @@ export default function ChatView({
       return response.json();
     },
   });
-  // 🔄 تحديث تلقائي كل 5 ثواني
+  // 🔄 تحديث تلقائي
   useEffect(() => {
-    let intervalId: NodeJS.Timeout | null = null;
-    if (!intervalId) {
-      intervalId = setInterval(() => {
+    let executed = false;
+    if (!executed) {
+      const interval = setInterval(() => {
         queryClient.invalidateQueries({
           queryKey: ["/api/conversations", conversation.id, "messages"],
         });
       }, 5000);
+      executed = true;
+      return () => clearInterval(interval);
     }
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
   }, [conversation.id]);
 
   const sendMessageMutation = useMutation({
