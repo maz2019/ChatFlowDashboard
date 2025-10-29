@@ -1,14 +1,34 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SmilePlus, Frown, Minus, Users } from "lucide-react";
+import { SmilePlus, Frown, Minus, Users, Calendar } from "lucide-react";
 import StatCard from "@/components/StatCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SentimentStats } from "@shared/schema";
 
+type Period = "today" | "week" | "month" | "all";
+
 export default function Reports() {
-  // Fetch sentiment stats
+  const [period, setPeriod] = useState<Period>("all");
+
+  // Fetch sentiment stats with period filter
   const { data: sentimentStats, isLoading } = useQuery<SentimentStats>({
-    queryKey: ["/api/stats/sentiment"],
+    queryKey: ["/api/stats/sentiment", period],
+    queryFn: async () => {
+      const response = await fetch(`/api/stats/sentiment?period=${period}`);
+      if (!response.ok) throw new Error("Failed to fetch sentiment stats");
+      return response.json();
+    },
   });
+
+  const getPeriodLabel = (p: Period) => {
+    switch (p) {
+      case "today": return "اليوم";
+      case "week": return "آخر 7 أيام";
+      case "month": return "آخر 30 يوم";
+      case "all": return "كل الوقت";
+    }
+  };
 
   if (isLoading) {
     return (
@@ -30,12 +50,27 @@ export default function Reports() {
       </div>
 
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-semibold mb-4">تحليل رضا العملاء</h2>
-          <p className="text-muted-foreground mb-4">
-            يتم تحليل رضا العملاء تلقائياً بواسطة n8n AI Agent
-          </p>
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-semibold">تحليل رضا العملاء</h2>
+          <div className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-muted-foreground" />
+            <Select value={period} onValueChange={(value) => setPeriod(value as Period)}>
+              <SelectTrigger className="w-[180px]" data-testid="select-period">
+                <SelectValue placeholder="اختر الفترة" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="today" data-testid="period-today">اليوم</SelectItem>
+                <SelectItem value="week" data-testid="period-week">آخر 7 أيام</SelectItem>
+                <SelectItem value="month" data-testid="period-month">آخر 30 يوم</SelectItem>
+                <SelectItem value="all" data-testid="period-all">كل الوقت</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
+
+        <p className="text-muted-foreground text-sm">
+          عرض البيانات: {getPeriodLabel(period)}
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
