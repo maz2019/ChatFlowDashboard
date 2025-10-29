@@ -40,18 +40,18 @@ export default function App() {
       <TooltipProvider>
         <SidebarProvider style={style as React.CSSProperties}>
           <div className="flex h-screen w-full">
-            <AppSidebar />
             <div className="flex flex-col flex-1 min-w-0">
               <header className="flex items-center justify-between p-3 border-b border-border bg-card">
-                <SidebarTrigger data-testid="button-sidebar-toggle" />
                 <div className="text-sm text-muted-foreground">
                   مرحباً بك في نظام إدارة المحادثات
                 </div>
+                <SidebarTrigger data-testid="button-sidebar-toggle" />
               </header>
               <main className="flex-1 overflow-hidden bg-background">
                 <Router />
               </main>
             </div>
+            <AppSidebar />
           </div>
         </SidebarProvider>
         <Toaster />
