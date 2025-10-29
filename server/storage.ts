@@ -50,7 +50,7 @@ export interface IStorage {
 
   // Stats methods
   getDashboardStats(): Promise<DashboardStats>;
-  getSentimentStats(): Promise<SentimentStats>;
+  getSentimentStats(period?: string): Promise<SentimentStats>;
 }
 
 export class MemStorage implements IStorage {
@@ -304,8 +304,31 @@ export class MemStorage implements IStorage {
     };
   }
 
-  async getSentimentStats(): Promise<SentimentStats> {
-    const allCustomers = Array.from(this.customers.values());
+  async getSentimentStats(period?: string): Promise<SentimentStats> {
+    let allCustomers = Array.from(this.customers.values());
+    
+    // Filter by period
+    if (period && period !== "all") {
+      const now = new Date();
+      let startDate: Date;
+      
+      switch (period) {
+        case "today":
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          break;
+        case "week":
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          break;
+        case "month":
+          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          break;
+        default:
+          startDate = new Date(0); // All time
+      }
+      
+      allCustomers = allCustomers.filter(c => new Date(c.createdAt) >= startDate);
+    }
+    
     const totalCustomers = allCustomers.length;
     
     const satisfiedCount = allCustomers.filter(c => c.sentiment === "satisfied").length;
@@ -556,8 +579,31 @@ export class DbStorage implements IStorage {
     };
   }
 
-  async getSentimentStats(): Promise<SentimentStats> {
-    const allCustomers = await this.db.select().from(customers);
+  async getSentimentStats(period?: string): Promise<SentimentStats> {
+    let allCustomers = await this.db.select().from(customers);
+    
+    // Filter by period
+    if (period && period !== "all") {
+      const now = new Date();
+      let startDate: Date;
+      
+      switch (period) {
+        case "today":
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          break;
+        case "week":
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          break;
+        case "month":
+          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          break;
+        default:
+          startDate = new Date(0); // All time
+      }
+      
+      allCustomers = allCustomers.filter(c => new Date(c.createdAt) >= startDate);
+    }
+    
     const totalCustomers = allCustomers.length;
     
     const satisfiedCount = allCustomers.filter(c => c.sentiment === "satisfied").length;

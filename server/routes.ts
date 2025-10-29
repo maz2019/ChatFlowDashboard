@@ -127,7 +127,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get sentiment stats
   app.get("/api/stats/sentiment", async (req, res) => {
     try {
-      const stats = await storage.getSentimentStats();
+      const { period } = req.query;
+      const stats = await storage.getSentimentStats(period as string | undefined);
       res.json(stats);
     } catch (error) {
       console.error("Error fetching sentiment stats:", error);
