@@ -145,16 +145,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           platform: validatedData.platform,
           instanceName: validatedData.instanceName ?? null,
           status: "active",
-          lastMessage: validatedData.content,
+          lastMessage: null,
           lastMessageTime: new Date(),
-          unreadCount: 1,
+          unreadCount: 0,
         });
         conversation = await storage.getConversation(newConv.id);
-      } else if (validatedData.instanceName && !conversation.instanceName) {
+      } else {
         // Update conversation with instanceName if it doesn't have one
-        await storage.updateConversation(conversation.id, {
-          instanceName: validatedData.instanceName,
-        });
+        if (validatedData.instanceName && !conversation.instanceName) {
+          await storage.updateConversation(conversation.id, {
+            instanceName: validatedData.instanceName,
+          });
+          // Re-fetch to get the updated data
+          conversation = await storage.getConversation(conversation.id);
+        }
       }
 
       // Create the message
@@ -166,10 +170,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           read: false,
         });
 
+        // Re-fetch conversation to get updated lastMessage, lastMessageTime, unreadCount
+        const updatedConversation = await storage.getConversation(conversation.id);
+
         res.status(201).json({
           success: true,
           message,
-          conversation,
+          conversation: updatedConversation,
         });
       } else {
         res.status(500).json({ error: "Failed to create conversation" });
