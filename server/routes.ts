@@ -17,6 +17,7 @@ const webhookMessageSchema = z.object({
   content: z.string(),
   customerAvatar: z.string().optional(),
   instanceName: z.string().optional(),
+  sentiment: z.enum(["satisfied", "unsatisfied", "neutral"]).optional(),
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -130,10 +131,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           platformId: validatedData.platformId,
           avatar: validatedData.customerAvatar,
           status: "online",
+          sentiment: validatedData.sentiment ?? null,
         });
       } else {
-        // Update customer status to online
-        await storage.updateCustomer(customer.id, { status: "online" });
+        // Update customer status and sentiment if provided
+        const updateData: any = { status: "online" };
+        if (validatedData.sentiment) {
+          updateData.sentiment = validatedData.sentiment;
+        }
+        await storage.updateCustomer(customer.id, updateData);
       }
 
       // Check if conversation exists, create if not
