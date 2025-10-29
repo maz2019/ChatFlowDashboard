@@ -27,7 +27,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { platform, status } = req.query;
       const conversations = await storage.getConversations(
         platform as Platform | undefined,
-        status as string | undefined
+        status as string | undefined,
       );
       res.json(conversations);
     } catch (error) {
@@ -67,16 +67,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertMessageSchema.parse(req.body);
       const message = await storage.createMessage(validatedData);
 
+      // 🧠 Fetch conversation + customer data
+      const conversation = await storage.getConversation(
+        validatedData.conversationId,
+      );
+      if (!conversation) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+      // ⚡ Enrich with customer + platform info
+      const payload = {
+        conversationId: validatedData.conversationId,
+        content: validatedData.content,
+        sender: validatedData.sender,
+        platform: conversation.platform, // e.g. "whatsapp"
+        instanceName: conversation.instanceName || "default-instance",
+        recipientNumber: conversation.customer.platformId, // the WhatsApp number
+        customerName: conversation.customer.name,
+      };
+
       // 👇 Add this block
-        await fetch("https://automation.melazhary.xyz/webhook-test/7706311c-46e5-44c8-a8c6-81d80af87292", {
+      await fetch(
+        "https://automation.melazhary.xyz/webhook-test/7706311c-46e5-44c8-a8c6-81d80af87292",
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            conversationId: validatedData.conversationId,
-            content: validatedData.content,
-            sender: validatedData.sender,
-          }),
-        });
+          body: JSON.stringify(payload),
+        },
+      );
 
       res.status(201).json(message);
     } catch (error) {
@@ -128,7 +145,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/stats/sentiment", async (req, res) => {
     try {
       const { period } = req.query;
-      const stats = await storage.getSentimentStats(period as string | undefined);
+      const stats = await storage.getSentimentStats(
+        period as string | undefined,
+      );
       res.json(stats);
     } catch (error) {
       console.error("Error fetching sentiment stats:", error);
@@ -139,14 +158,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Webhook endpoint for receiving messages from n8n
   app.post("/api/webhook/message", async (req, res) => {
     try {
-      const validatedData = webhookMessageSchema.parse(req.body) as WebhookMessage;
-      
+      const validatedData = webhookMessageSchema.parse(
+        req.body,
+      ) as WebhookMessage;
+
       // Check if customer exists, create if not
       let customer = await storage.getCustomerByPlatformId(
         validatedData.platform,
-        validatedData.platformId
+        validatedData.platformId,
       );
-      
+
       if (!customer) {
         customer = await storage.createCustomer({
           name: validatedData.customerName,
@@ -167,7 +188,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check if conversation exists, create if not
       let conversation = await storage.getConversationByCustomerId(customer.id);
-      
+
       if (!conversation) {
         const newConv = await storage.createConversation({
           customerId: customer.id,
@@ -200,7 +221,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         // Re-fetch conversation to get updated lastMessage, lastMessageTime, unreadCount
-        const updatedConversation = await storage.getConversation(conversation.id);
+        const updatedConversation = await storage.getConversation(
+          conversation.id,
+        );
 
         res.status(201).json({
           success: true,
@@ -223,9 +246,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/webhook/send", async (req, res) => {
     try {
       const { conversationId, content } = req.body;
-      
+
       if (!conversationId || !content) {
-        return res.status(400).json({ error: "conversationId and content are required" });
+        return res
+          .status(400)
+          .json({ error: "conversationId and content are required" });
       }
 
       const conversation = await storage.getConversation(conversationId);
