@@ -111,7 +111,7 @@ export default function Reports() {
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-bold text-chart-2">
-                {sentimentStats?.satisfiedPercentage.toFixed(1) ?? "0"}%
+                {sentimentStats ? sentimentStats.satisfiedPercentage.toFixed(1) : "0.0"}%
               </div>
             </CardContent>
           </Card>
@@ -123,7 +123,7 @@ export default function Reports() {
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-bold text-destructive">
-                {sentimentStats?.unsatisfiedPercentage.toFixed(1) ?? "0"}%
+                {sentimentStats ? sentimentStats.unsatisfiedPercentage.toFixed(1) : "0.0"}%
               </div>
             </CardContent>
           </Card>
@@ -135,7 +135,7 @@ export default function Reports() {
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-bold text-muted-foreground">
-                {sentimentStats?.neutralPercentage.toFixed(1) ?? "0"}%
+                {sentimentStats ? sentimentStats.neutralPercentage.toFixed(1) : "0.0"}%
               </div>
             </CardContent>
           </Card>
