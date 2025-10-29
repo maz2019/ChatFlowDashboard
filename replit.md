@@ -9,6 +9,8 @@
 - ✅ API endpoints جاهزة للاستخدام
 - ✅ Webhook endpoints للربط مع n8n و Evolution API
 - ✅ دعم Evolution API لإرسال واستقبال رسائل واتساب
+- ✅ تحليل رضا العملاء بالذكاء الاصطناعي (n8n AI Agent)
+- ✅ صفحة تقارير متقدمة لعرض إحصائيات الرضا
 - ✅ لوحة إحصائيات تفاعلية
 - ✅ نظام محادثات فوري
 - ✅ دعم منصات متعددة
@@ -46,6 +48,7 @@ PATCH /api/messages/:id/read
 ### الإحصائيات
 ```
 GET /api/stats
+GET /api/stats/sentiment
 ```
 
 ## الربط مع n8n و Evolution API
@@ -147,7 +150,7 @@ POST /api/webhook/send
 ### الجداول الرئيسية
 
 1. **customers** - معلومات العملاء
-   - id, name, platform, platformId, avatar, status, createdAt
+   - id, name, platform, platformId, avatar, status, sentiment, createdAt
 
 2. **conversations** - المحادثات
    - id, customerId, platform, instanceName, status, lastMessage, lastMessageTime, unreadCount, createdAt
@@ -199,3 +202,41 @@ POST /api/webhook/send
 - ✅ webhook/message يستقبل instanceName اختيارياً
 - ✅ webhook/send يرجع instanceName + recipientNumber + message
 - ✅ يمكن backfill instanceName للمحادثات القديمة
+
+### Sentiment Analysis (تحليل رضا العملاء)
+- ✅ حقل `sentiment` في جدول customers يحفظ نتيجة التحليل
+- ✅ القيم المتاحة: `satisfied` (راضي), `unsatisfied` (غير راضي), `neutral` (محايد)
+- ✅ webhook/message يستقبل sentiment من n8n AI Agent
+- ✅ التحليل يتم بواسطة n8n AI Agent خارج التطبيق
+- ✅ API endpoint `/api/stats/sentiment` يرجع إحصائيات الرضا
+- ✅ صفحة Reports تعرض:
+  - عدد العملاء حسب كل فئة (راضي/غير راضي/محايد)
+  - النسب المئوية لكل فئة
+  - شرح تفصيلي عن كيفية عمل النظام
+
+## كيف يعمل نظام تحليل الرضا؟
+
+### تدفق العمل:
+1. **Evolution API** يستقبل رسالة من واتساب/تيليجرام/إنستجرام
+2. **n8n Workflow** يعالج الرسالة:
+   - يحلل محتوى المحادثة باستخدام AI Agent
+   - يحدد sentiment (راضي/غير راضي/محايد)
+3. **n8n** يرسل الرسالة مع sentiment إلى التطبيق:
+```json
+POST /api/webhook/message
+{
+  "platform": "whatsapp",
+  "platformId": "966501234567",
+  "customerName": "أحمد محمد",
+  "content": "خدمة ممتازة، شكراً لكم!",
+  "instanceName": "WhatsApp_Support",
+  "sentiment": "satisfied"
+}
+```
+4. **التطبيق** يحفظ sentiment في قاعدة البيانات
+5. **صفحة Reports** تعرض الإحصائيات للمستخدمين
+
+### ملاحظات:
+- العملاء القدامى (بدون sentiment) يُحتسبون كـ `neutral`
+- يمكن تحديث sentiment للعميل في أي وقت من n8n
+- التحليل يعمل لجميع المنصات (واتساب، تيليجرام، إنستجرام)
