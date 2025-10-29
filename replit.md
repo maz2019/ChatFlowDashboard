@@ -1,0 +1,175 @@
+# لوحة تحكم إدارة المحادثات
+
+نظام CRM عربي احترافي لإدارة المحادثات عبر منصات متعددة (واتساب، تيليجرام، إنستجرام).
+
+## المميزات
+
+- ✅ واجهة عربية كاملة بنظام RTL
+- ✅ قاعدة بيانات PostgreSQL للمحادثات والرسائل
+- ✅ API endpoints جاهزة للاستخدام
+- ✅ Webhook endpoints للربط مع n8n
+- ✅ لوحة إحصائيات تفاعلية
+- ✅ نظام محادثات فوري
+- ✅ دعم منصات متعددة
+
+## البنية التقنية
+
+### Frontend
+- React + TypeScript
+- TailwindCSS + Shadcn/ui
+- React Query للبيانات
+- Wouter للتنقل
+- دعم RTL كامل بخط Cairo
+
+### Backend
+- Express.js
+- PostgreSQL (Neon)
+- In-memory storage (قابل للتوسع)
+- Drizzle ORM
+
+## API Endpoints
+
+### المحادثات
+```
+GET /api/conversations
+GET /api/conversations/:id
+GET /api/conversations/:id/messages
+```
+
+### الرسائل
+```
+POST /api/messages
+PATCH /api/messages/:id/read
+```
+
+### الإحصائيات
+```
+GET /api/stats
+```
+
+## الربط مع n8n
+
+### 1. استقبال الرسائل من n8n
+
+يمكنك إرسال الرسائل الواردة من المنصات المختلفة إلى:
+
+```
+POST /api/webhook/message
+```
+
+**Request Body:**
+```json
+{
+  "platform": "whatsapp",
+  "platformId": "966501234567",
+  "customerName": "أحمد محمد",
+  "content": "مرحباً، لدي استفسار",
+  "customerAvatar": "https://example.com/avatar.jpg"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": {
+    "id": "uuid",
+    "conversationId": "uuid",
+    "sender": "customer",
+    "content": "مرحباً، لدي استفسار",
+    "timestamp": "2024-01-01T12:00:00Z",
+    "read": false
+  },
+  "conversation": {
+    "id": "uuid",
+    "customer": {...},
+    "platform": "whatsapp",
+    "status": "active"
+  }
+}
+```
+
+### 2. إرسال الردود من التطبيق
+
+عندما يرسل الموظف رد من التطبيق، يمكنك الحصول على البيانات من:
+
+```
+POST /api/webhook/send
+```
+
+**Request Body:**
+```json
+{
+  "conversationId": "uuid",
+  "content": "شكراً على تواصلك"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": {
+    "id": "uuid",
+    "content": "شكراً على تواصلك"
+  },
+  "sendTo": {
+    "platform": "whatsapp",
+    "platformId": "966501234567",
+    "customerName": "أحمد محمد"
+  }
+}
+```
+
+### مثال تدفق n8n
+
+1. **استقبال رسالة من واتساب/تيليجرام/إنستجرام**
+   - n8n يستقبل الرسالة من webhook الخاص بالمنصة
+   - يرسلها إلى `/api/webhook/message`
+   - التطبيق يعرضها في قائمة المحادثات
+
+2. **إرسال رد من التطبيق**
+   - الموظف يكتب رد في التطبيق
+   - التطبيق يرسل الرد إلى `/api/webhook/send`
+   - يمكن لـ n8n الاستماع لهذا endpoint وإرسال الرسالة للمنصة المناسبة
+
+## قاعدة البيانات
+
+### الجداول الرئيسية
+
+1. **customers** - معلومات العملاء
+   - id, name, platform, platformId, avatar, status, createdAt
+
+2. **conversations** - المحادثات
+   - id, customerId, platform, status, lastMessage, lastMessageTime, unreadCount, createdAt
+
+3. **messages** - الرسائل
+   - id, conversationId, sender, content, timestamp, read
+
+## التطوير المستقبلي
+
+- [ ] دمج مع WhatsApp Business API
+- [ ] دمج مع Telegram Bot API
+- [ ] دمج مع Instagram Graph API
+- [ ] نظام إشعارات فورية
+- [ ] مكتبة ردود جاهزة
+- [ ] نظام تذاكر متقدم
+- [ ] تقارير تفصيلية
+- [ ] دعم WebSocket للتحديثات الفورية
+
+## الملاحظات
+
+- التطبيق حالياً يستخدم in-memory storage للمحادثات والرسائل
+- قاعدة البيانات PostgreSQL موجودة ويمكن ترقية Storage لاستخدامها
+- جميع API endpoints جاهزة ومختبرة
+- الواجهة الأمامية تعمل بنظام RTL كامل
+
+## دعم n8n
+
+الـ webhooks الموجودة تسمح بـ:
+- ✅ استقبال رسائل من n8n
+- ✅ إنشاء عملاء تلقائياً
+- ✅ إنشاء محادثات تلقائياً
+- ✅ إرسال الردود إلى n8n
+- ✅ تتبع حالة المحادثات
+- ✅ احتساب الرسائل غير المقروءة

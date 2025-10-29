@@ -1,27 +1,40 @@
 import { useState } from "react";
-import { MessageSquare, SquareCheck, MessageSquareX, Clock } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { MessageSquare, CheckCircle, XCircle, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import StatCard from "@/components/StatCard";
 import PlatformTabs from "@/components/PlatformTabs";
 import ConversationItem from "@/components/ConversationItem";
 import ChatView from "@/components/ChatView";
-import { mockConversations, mockStats } from "@/lib/mockData";
-import type { Platform, Conversation } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Platform, ConversationWithCustomer, DashboardStats } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedPlatform, setSelectedPlatform] = useState<"all" | Platform>("all");
-  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(
-    mockConversations[0]
-  );
+  const [selectedConversation, setSelectedConversation] = useState<ConversationWithCustomer | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredConversations = mockConversations.filter((conv) => {
-    const matchesPlatform =
-      selectedPlatform === "all" || conv.platform === selectedPlatform;
+  // Fetch conversations
+  const { data: conversations = [], isLoading: conversationsLoading } = useQuery<ConversationWithCustomer[]>({
+    queryKey: ["/api/conversations", selectedPlatform],
+    queryFn: async () => {
+      const params = selectedPlatform !== "all" ? `?platform=${selectedPlatform}` : "";
+      const response = await fetch(`/api/conversations${params}`);
+      if (!response.ok) throw new Error("Failed to fetch conversations");
+      return response.json();
+    },
+  });
+
+  // Fetch stats
+  const { data: stats } = useQuery<DashboardStats>({
+    queryKey: ["/api/stats"],
+  });
+
+  const filteredConversations = conversations.filter((conv) => {
     const matchesSearch =
       conv.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      conv.lastMessage.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesPlatform && matchesSearch;
+      (conv.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+    return matchesSearch;
   });
 
   return (
@@ -37,25 +50,25 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="إجمالي المحادثات"
-            value={mockStats.totalConversations}
+            value={stats?.totalConversations ?? 0}
             icon={MessageSquare}
             iconColor="bg-chart-1"
           />
           <StatCard
             title="المحادثات النشطة"
-            value={mockStats.activeConversations}
-            icon={SquareCheck}
+            value={stats?.activeConversations ?? 0}
+            icon={CheckCircle}
             iconColor="bg-chart-2"
           />
           <StatCard
             title="المحادثات المغلقة"
-            value={mockStats.closedConversations}
-            icon={MessageSquareX}
+            value={stats?.closedConversations ?? 0}
+            icon={XCircle}
             iconColor="bg-muted-foreground"
           />
           <StatCard
             title="متوسط وقت الاستجابة"
-            value={mockStats.avgResponseTime}
+            value={stats?.avgResponseTime ?? "-"}
             icon={Clock}
             iconColor="bg-chart-5"
           />
@@ -78,7 +91,11 @@ export default function Dashboard() {
           </div>
 
           <div className="flex-1 overflow-y-auto" data-testid="conversations-list">
-            {filteredConversations.length === 0 ? (
+            {conversationsLoading ? (
+              <div className="flex items-center justify-center h-32">
+                <p className="text-muted-foreground text-sm">جاري التحميل...</p>
+              </div>
+            ) : filteredConversations.length === 0 ? (
               <div className="flex items-center justify-center h-32">
                 <p className="text-muted-foreground text-sm">لا توجد محادثات</p>
               </div>
@@ -97,7 +114,12 @@ export default function Dashboard() {
 
         <div className="flex-1 min-h-0">
           {selectedConversation ? (
-            <ChatView conversation={selectedConversation} />
+            <ChatView 
+              conversation={selectedConversation}
+              onMessageSent={() => {
+                queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+              }}
+            />
           ) : (
             <div className="flex items-center justify-center h-full bg-card">
               <div className="text-center">

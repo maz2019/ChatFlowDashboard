@@ -1,22 +1,62 @@
-import { type User, type InsertUser } from "@shared/schema";
+import {
+  type User,
+  type InsertUser,
+  type Customer,
+  type InsertCustomer,
+  type Conversation,
+  type InsertConversation,
+  type Message,
+  type InsertMessage,
+  type ConversationWithCustomer,
+  type DashboardStats,
+  type Platform,
+} from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
+  // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  // Customer methods
+  getCustomer(id: string): Promise<Customer | undefined>;
+  getCustomerByPlatformId(platform: Platform, platformId: string): Promise<Customer | undefined>;
+  createCustomer(customer: InsertCustomer): Promise<Customer>;
+  updateCustomer(id: string, customer: Partial<InsertCustomer>): Promise<Customer | undefined>;
+  getAllCustomers(): Promise<Customer[]>;
+
+  // Conversation methods
+  getConversation(id: string): Promise<ConversationWithCustomer | undefined>;
+  getConversationByCustomerId(customerId: string): Promise<ConversationWithCustomer | undefined>;
+  getConversations(platform?: Platform, status?: string): Promise<ConversationWithCustomer[]>;
+  createConversation(conversation: InsertConversation): Promise<Conversation>;
+  updateConversation(id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined>;
+
+  // Message methods
+  getMessage(id: string): Promise<Message | undefined>;
+  getMessagesByConversationId(conversationId: string): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  markMessageAsRead(id: string): Promise<Message | undefined>;
+
+  // Stats methods
+  getDashboardStats(): Promise<DashboardStats>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
+  private customers: Map<string, Customer>;
+  private conversations: Map<string, Conversation>;
+  private messages: Map<string, Message>;
 
   constructor() {
     this.users = new Map();
+    this.customers = new Map();
+    this.conversations = new Map();
+    this.messages = new Map();
   }
 
+  // User methods
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
   }
@@ -32,6 +72,224 @@ export class MemStorage implements IStorage {
     const user: User = { ...insertUser, id };
     this.users.set(id, user);
     return user;
+  }
+
+  // Customer methods
+  async getCustomer(id: string): Promise<Customer | undefined> {
+    return this.customers.get(id);
+  }
+
+  async getCustomerByPlatformId(platform: Platform, platformId: string): Promise<Customer | undefined> {
+    return Array.from(this.customers.values()).find(
+      (customer) => customer.platform === platform && customer.platformId === platformId
+    );
+  }
+
+  async createCustomer(insertCustomer: InsertCustomer): Promise<Customer> {
+    const id = randomUUID();
+    const customer: Customer = {
+      id,
+      name: insertCustomer.name,
+      platform: insertCustomer.platform,
+      platformId: insertCustomer.platformId,
+      avatar: insertCustomer.avatar ?? null,
+      status: insertCustomer.status ?? "offline",
+      createdAt: new Date(),
+    };
+    this.customers.set(id, customer);
+    return customer;
+  }
+
+  async updateCustomer(id: string, update: Partial<InsertCustomer>): Promise<Customer | undefined> {
+    const customer = this.customers.get(id);
+    if (!customer) return undefined;
+
+    const updated = { ...customer, ...update };
+    this.customers.set(id, updated);
+    return updated;
+  }
+
+  async getAllCustomers(): Promise<Customer[]> {
+    return Array.from(this.customers.values());
+  }
+
+  // Conversation methods
+  async getConversation(id: string): Promise<ConversationWithCustomer | undefined> {
+    const conversation = this.conversations.get(id);
+    if (!conversation) return undefined;
+
+    const customer = await this.getCustomer(conversation.customerId);
+    if (!customer) return undefined;
+
+    const messages = await this.getMessagesByConversationId(id);
+
+    return {
+      ...conversation,
+      customer,
+      messages,
+    };
+  }
+
+  async getConversationByCustomerId(customerId: string): Promise<ConversationWithCustomer | undefined> {
+    const conversation = Array.from(this.conversations.values()).find(
+      (conv) => conv.customerId === customerId
+    );
+    if (!conversation) return undefined;
+
+    const customer = await this.getCustomer(conversation.customerId);
+    if (!customer) return undefined;
+
+    const messages = await this.getMessagesByConversationId(conversation.id);
+
+    return {
+      ...conversation,
+      customer,
+      messages,
+    };
+  }
+
+  async getConversations(platform?: Platform, status?: string): Promise<ConversationWithCustomer[]> {
+    let conversations = Array.from(this.conversations.values());
+
+    if (platform) {
+      conversations = conversations.filter((conv) => conv.platform === platform);
+    }
+
+    if (status) {
+      conversations = conversations.filter((conv) => conv.status === status);
+    }
+
+    // Sort by last message time (newest first)
+    conversations.sort((a, b) => {
+      return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
+    });
+
+    const conversationsWithCustomers: ConversationWithCustomer[] = [];
+    
+    for (const conv of conversations) {
+      const customer = await this.getCustomer(conv.customerId);
+      if (!customer) continue;
+
+      const messages = await this.getMessagesByConversationId(conv.id);
+
+      conversationsWithCustomers.push({
+        ...conv,
+        customer,
+        messages,
+      });
+    }
+
+    return conversationsWithCustomers;
+  }
+
+  async createConversation(insertConversation: InsertConversation): Promise<Conversation> {
+    const id = randomUUID();
+    const conversation: Conversation = {
+      id,
+      customerId: insertConversation.customerId,
+      platform: insertConversation.platform,
+      status: insertConversation.status ?? "active",
+      lastMessage: insertConversation.lastMessage ?? null,
+      lastMessageTime: insertConversation.lastMessageTime ?? new Date(),
+      unreadCount: insertConversation.unreadCount ?? 0,
+      createdAt: new Date(),
+    };
+    this.conversations.set(id, conversation);
+    return conversation;
+  }
+
+  async updateConversation(id: string, update: Partial<InsertConversation>): Promise<Conversation | undefined> {
+    const conversation = this.conversations.get(id);
+    if (!conversation) return undefined;
+
+    const updated = { ...conversation, ...update };
+    this.conversations.set(id, updated);
+    return updated;
+  }
+
+  // Message methods
+  async getMessage(id: string): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+
+  async getMessagesByConversationId(conversationId: string): Promise<Message[]> {
+    const messages = Array.from(this.messages.values()).filter(
+      (msg) => msg.conversationId === conversationId
+    );
+
+    // Sort by timestamp (oldest first)
+    messages.sort((a, b) => {
+      return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+    });
+
+    return messages;
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const id = randomUUID();
+    const message: Message = {
+      id,
+      conversationId: insertMessage.conversationId,
+      sender: insertMessage.sender,
+      content: insertMessage.content,
+      read: insertMessage.read ?? false,
+      timestamp: new Date(),
+    };
+    this.messages.set(id, message);
+
+    // Update conversation's last message and time
+    const conversation = this.conversations.get(insertMessage.conversationId);
+    if (conversation) {
+      const updated = {
+        ...conversation,
+        lastMessage: insertMessage.content,
+        lastMessageTime: message.timestamp,
+        unreadCount: insertMessage.sender === "customer" 
+          ? conversation.unreadCount + 1 
+          : conversation.unreadCount,
+      };
+      this.conversations.set(insertMessage.conversationId, updated);
+    }
+
+    return message;
+  }
+
+  async markMessageAsRead(id: string): Promise<Message | undefined> {
+    const message = this.messages.get(id);
+    if (!message) return undefined;
+
+    const updated = { ...message, read: true };
+    this.messages.set(id, updated);
+
+    // Update conversation's unread count
+    const conversation = this.conversations.get(message.conversationId);
+    if (conversation && conversation.unreadCount > 0) {
+      const updatedConv = {
+        ...conversation,
+        unreadCount: conversation.unreadCount - 1,
+      };
+      this.conversations.set(message.conversationId, updatedConv);
+    }
+
+    return updated;
+  }
+
+  // Stats methods
+  async getDashboardStats(): Promise<DashboardStats> {
+    const conversations = Array.from(this.conversations.values());
+    const totalConversations = conversations.length;
+    const activeConversations = conversations.filter((conv) => conv.status === "active").length;
+    const closedConversations = conversations.filter((conv) => conv.status === "closed").length;
+
+    // Calculate average response time (simplified - just return a fixed value for now)
+    const avgResponseTime = "2.5 دقيقة";
+
+    return {
+      totalConversations,
+      activeConversations,
+      closedConversations,
+      avgResponseTime,
+    };
   }
 }
 

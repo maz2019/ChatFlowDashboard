@@ -1,19 +1,47 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Send, MoreVertical, Phone, Video } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
 import MessageBubble from "./MessageBubble";
-import type { Conversation, Message } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { ConversationWithCustomer, Message } from "@shared/schema";
 
 interface ChatViewProps {
-  conversation: Conversation;
+  conversation: ConversationWithCustomer;
+  onMessageSent?: () => void;
 }
 
-export default function ChatView({ conversation }: ChatViewProps) {
+export default function ChatView({ conversation, onMessageSent }: ChatViewProps) {
   const [messageText, setMessageText] = useState("");
-  const [messages, setMessages] = useState<Message[]>(conversation.messages);
+
+  // Fetch messages for the conversation
+  const { data: messages = [] } = useQuery<Message[]>({
+    queryKey: ["/api/conversations", conversation.id, "messages"],
+    queryFn: async () => {
+      const response = await fetch(`/api/conversations/${conversation.id}/messages`);
+      if (!response.ok) throw new Error("Failed to fetch messages");
+      return response.json();
+    },
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (content: string) => {
+      return apiRequest("POST", "/api/messages", {
+        conversationId: conversation.id,
+        sender: "agent",
+        content,
+        read: true,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations", conversation.id, "messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      onMessageSent?.();
+    },
+  });
 
   const getInitials = (name: string) => {
     return name
@@ -25,20 +53,10 @@ export default function ChatView({ conversation }: ChatViewProps) {
   };
 
   const handleSend = () => {
-    if (!messageText.trim()) return;
-
-    const newMessage: Message = {
-      id: `m${Date.now()}`,
-      conversationId: conversation.id,
-      sender: "agent",
-      content: messageText,
-      timestamp: new Date(),
-      read: true,
-    };
-
-    setMessages([...messages, newMessage]);
+    if (!messageText.trim() || sendMessageMutation.isPending) return;
+    
+    sendMessageMutation.mutate(messageText);
     setMessageText("");
-    console.log("Message sent:", messageText);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -59,7 +77,7 @@ export default function ChatView({ conversation }: ChatViewProps) {
               </AvatarFallback>
             </Avatar>
             <div className="absolute -bottom-0.5 -left-0.5 bg-card rounded-full p-0.5">
-              <PlatformIcon platform={conversation.platform} className="w-3.5 h-3.5" />
+              <PlatformIcon platform={conversation.platform as "whatsapp" | "telegram" | "instagram"} className="w-3.5 h-3.5" />
             </div>
           </div>
           <div>
@@ -115,10 +133,11 @@ export default function ChatView({ conversation }: ChatViewProps) {
             className="resize-none min-h-[44px] max-h-32"
             rows={1}
             data-testid="input-message"
+            disabled={sendMessageMutation.isPending}
           />
           <Button
             onClick={handleSend}
-            disabled={!messageText.trim()}
+            disabled={!messageText.trim() || sendMessageMutation.isPending}
             data-testid="button-send"
           >
             <Send className="w-5 h-5" />

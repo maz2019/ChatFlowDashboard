@@ -1,12 +1,12 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import PlatformIcon from "./PlatformIcon";
-import type { Conversation } from "@shared/schema";
+import type { ConversationWithCustomer } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { ar } from "date-fns/locale";
 
 interface ConversationItemProps {
-  conversation: Conversation;
+  conversation: ConversationWithCustomer;
   isActive?: boolean;
   onClick: () => void;
 }
@@ -25,7 +25,7 @@ export default function ConversationItem({
       .slice(0, 2);
   };
 
-  const timeAgo = formatDistanceToNow(conversation.lastMessageTime, {
+  const timeAgo = formatDistanceToNow(new Date(conversation.lastMessageTime), {
     addSuffix: true,
     locale: ar,
   });
@@ -46,7 +46,7 @@ export default function ConversationItem({
             </AvatarFallback>
           </Avatar>
           <div className="absolute -bottom-1 -left-1 bg-card rounded-full p-0.5">
-            <PlatformIcon platform={conversation.platform} className="w-4 h-4" />
+            <PlatformIcon platform={conversation.platform as "whatsapp" | "telegram" | "instagram"} className="w-4 h-4" />
           </div>
         </div>
 
@@ -60,7 +60,7 @@ export default function ConversationItem({
             </span>
           </div>
           <p className="text-sm text-muted-foreground truncate mb-2">
-            {conversation.lastMessage}
+            {conversation.lastMessage || "لا توجد رسائل"}
           </p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
