@@ -38,7 +38,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <SidebarProvider style={style as React.CSSProperties}>
+        <SidebarProvider defaultOpen={false} style={style as React.CSSProperties}>
           <div className="flex h-screen w-full">
             <div className="flex flex-col flex-1 min-w-0">
               <header className="flex items-center justify-between p-3 border-b border-border bg-card">

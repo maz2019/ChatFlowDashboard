@@ -62,7 +62,7 @@ export function AppSidebar() {
   const [location] = useLocation();
 
   return (
-    <Sidebar side="right" collapsible="none">
+    <Sidebar side="right" collapsible="offcanvas">
       <SidebarHeader className="p-4 border-b border-sidebar-border">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
