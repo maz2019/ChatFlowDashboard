@@ -14,26 +14,36 @@ interface ChatViewProps {
   onMessageSent?: () => void;
 }
 
-export default function ChatView({ conversation, onMessageSent }: ChatViewProps) {
+export default function ChatView({
+  conversation,
+  onMessageSent,
+}: ChatViewProps) {
   const [messageText, setMessageText] = useState("");
 
   // Fetch messages for the conversation
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: ["/api/conversations", conversation.id, "messages"],
     queryFn: async () => {
-      const response = await fetch(`/api/conversations/${conversation.id}/messages`);
+      const response = await fetch(
+        `/api/conversations/${conversation.id}/messages`,
+      );
       if (!response.ok) throw new Error("Failed to fetch messages");
       return response.json();
     },
   });
   // 🔄 تحديث تلقائي كل 5 ثواني
   useEffect(() => {
-    const interval = setInterval(() => {
-      queryClient.invalidateQueries({
-        queryKey: ["/api/conversations", conversation.id, "messages"],
-      });
-    }, 500); // يحدث كل 5 ثواني
-    return () => clearInterval(interval);
+    let intervalId: NodeJS.Timeout | null = null;
+    if (!intervalId) {
+      intervalId = setInterval(() => {
+        queryClient.invalidateQueries({
+          queryKey: ["/api/conversations", conversation.id, "messages"],
+        });
+      }, 5000);
+    }
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
   }, [conversation.id]);
 
   const sendMessageMutation = useMutation({
@@ -46,7 +56,9 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations", conversation.id, "messages"] });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/conversations", conversation.id, "messages"],
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       onMessageSent?.();
     },
@@ -63,7 +75,7 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
 
   const handleSend = () => {
     if (!messageText.trim() || sendMessageMutation.isPending) return;
-    
+
     sendMessageMutation.mutate(messageText);
     setMessageText("");
   };
@@ -86,11 +98,19 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
               </AvatarFallback>
             </Avatar>
             <div className="absolute -bottom-0.5 -left-0.5 bg-card rounded-full p-0.5">
-              <PlatformIcon platform={conversation.platform as "whatsapp" | "telegram" | "instagram"} className="w-3.5 h-3.5" />
+              <PlatformIcon
+                platform={
+                  conversation.platform as "whatsapp" | "telegram" | "instagram"
+                }
+                className="w-3.5 h-3.5"
+              />
             </div>
           </div>
           <div>
-            <h2 className="font-semibold text-base" data-testid="chat-customer-name">
+            <h2
+              className="font-semibold text-base"
+              data-testid="chat-customer-name"
+            >
               {conversation.customer.name}
             </h2>
             <div className="flex items-center gap-2">
@@ -102,7 +122,9 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
                 }`}
               />
               <span className="text-xs text-muted-foreground">
-                {conversation.customer.status === "online" ? "متصل الآن" : "غير متصل"}
+                {conversation.customer.status === "online"
+                  ? "متصل الآن"
+                  : "غير متصل"}
               </span>
             </div>
           </div>
@@ -120,7 +142,10 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4" data-testid="messages-container">
+      <div
+        className="flex-1 overflow-y-auto p-4"
+        data-testid="messages-container"
+      >
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <p className="text-muted-foreground">لا توجد رسائل بعد</p>
