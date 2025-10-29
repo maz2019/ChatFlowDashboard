@@ -90,6 +90,16 @@ export interface DashboardStats {
   avgResponseTime: string;
 }
 
+export interface SentimentStats {
+  satisfiedCount: number;
+  unsatisfiedCount: number;
+  neutralCount: number;
+  totalCustomers: number;
+  satisfiedPercentage: number;
+  unsatisfiedPercentage: number;
+  neutralPercentage: number;
+}
+
 export interface WebhookMessage {
   platform: Platform;
   platformId: string;

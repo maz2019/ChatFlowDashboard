@@ -113,6 +113,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sentiment stats
+  app.get("/api/stats/sentiment", async (req, res) => {
+    try {
+      const stats = await storage.getSentimentStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching sentiment stats:", error);
+      res.status(500).json({ error: "Failed to fetch sentiment stats" });
+    }
+  });
+
   // Webhook endpoint for receiving messages from n8n
   app.post("/api/webhook/message", async (req, res) => {
     try {

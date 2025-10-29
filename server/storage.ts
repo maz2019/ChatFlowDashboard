@@ -9,6 +9,7 @@ import {
   type InsertMessage,
   type ConversationWithCustomer,
   type DashboardStats,
+  type SentimentStats,
   type Platform,
   users,
   customers,
@@ -49,6 +50,7 @@ export interface IStorage {
 
   // Stats methods
   getDashboardStats(): Promise<DashboardStats>;
+  getSentimentStats(): Promise<SentimentStats>;
 }
 
 export class MemStorage implements IStorage {
@@ -102,6 +104,7 @@ export class MemStorage implements IStorage {
       platformId: insertCustomer.platformId,
       avatar: insertCustomer.avatar ?? null,
       status: insertCustomer.status ?? "offline",
+      sentiment: insertCustomer.sentiment ?? null,
       createdAt: new Date(),
     };
     this.customers.set(id, customer);
@@ -298,6 +301,29 @@ export class MemStorage implements IStorage {
       activeConversations,
       closedConversations,
       avgResponseTime,
+    };
+  }
+
+  async getSentimentStats(): Promise<SentimentStats> {
+    const allCustomers = Array.from(this.customers.values());
+    const totalCustomers = allCustomers.length;
+    
+    const satisfiedCount = allCustomers.filter(c => c.sentiment === "satisfied").length;
+    const unsatisfiedCount = allCustomers.filter(c => c.sentiment === "unsatisfied").length;
+    const neutralCount = allCustomers.filter(c => c.sentiment === "neutral" || !c.sentiment).length;
+    
+    const satisfiedPercentage = totalCustomers > 0 ? (satisfiedCount / totalCustomers) * 100 : 0;
+    const unsatisfiedPercentage = totalCustomers > 0 ? (unsatisfiedCount / totalCustomers) * 100 : 0;
+    const neutralPercentage = totalCustomers > 0 ? (neutralCount / totalCustomers) * 100 : 0;
+
+    return {
+      satisfiedCount,
+      unsatisfiedCount,
+      neutralCount,
+      totalCustomers,
+      satisfiedPercentage,
+      unsatisfiedPercentage,
+      neutralPercentage,
     };
   }
 }
@@ -527,6 +553,29 @@ export class DbStorage implements IStorage {
       activeConversations,
       closedConversations,
       avgResponseTime,
+    };
+  }
+
+  async getSentimentStats(): Promise<SentimentStats> {
+    const allCustomers = await this.db.select().from(customers);
+    const totalCustomers = allCustomers.length;
+    
+    const satisfiedCount = allCustomers.filter(c => c.sentiment === "satisfied").length;
+    const unsatisfiedCount = allCustomers.filter(c => c.sentiment === "unsatisfied").length;
+    const neutralCount = allCustomers.filter(c => c.sentiment === "neutral" || !c.sentiment).length;
+    
+    const satisfiedPercentage = totalCustomers > 0 ? (satisfiedCount / totalCustomers) * 100 : 0;
+    const unsatisfiedPercentage = totalCustomers > 0 ? (unsatisfiedCount / totalCustomers) * 100 : 0;
+    const neutralPercentage = totalCustomers > 0 ? (neutralCount / totalCustomers) * 100 : 0;
+
+    return {
+      satisfiedCount,
+      unsatisfiedCount,
+      neutralCount,
+      totalCustomers,
+      satisfiedPercentage,
+      unsatisfiedPercentage,
+      neutralPercentage,
     };
   }
 }
