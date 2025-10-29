@@ -17,8 +17,9 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { drizzle } from "drizzle-orm/neon-serverless";
-import { Pool } from "@neondatabase/serverless";
+import { Pool, neonConfig } from "@neondatabase/serverless";
 import { eq, and, desc } from "drizzle-orm";
+import ws from "ws";
 
 export interface IStorage {
   // User methods
@@ -304,6 +305,7 @@ export class DbStorage implements IStorage {
   private db;
 
   constructor() {
+    neonConfig.webSocketConstructor = ws;
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     this.db = drizzle(pool);
   }
