@@ -240,3 +240,63 @@ POST /api/webhook/message
 - العملاء القدامى (بدون sentiment) يُحتسبون كـ `neutral`
 - يمكن تحديث sentiment للعميل في أي وقت من n8n
 - التحليل يعمل لجميع المنصات (واتساب، تيليجرام، إنستجرام)
+
+## صفحة العملاء
+
+تعرض صفحة العملاء قائمة كاملة بجميع العملاء مع تقييم رضا كل عميل:
+- ✅ عرض جميع العملاء مع معلوماتهم الأساسية
+- ✅ عرض المنصة (واتساب/تيليجرام/إنستجرام)
+- ✅ عرض تقييم الرضا (راضي/غير راضي/محايد) لكل عميل
+- ✅ التقييم يتم تحديثه تلقائياً من n8n AI Agent
+
+### كيف يحلل n8n رضا العميل من جميع المحادثات السابقة؟
+
+يمكن لـ n8n AI Agent مراجعة جميع المحادثات السابقة للعميل وتحديث تقييم الرضا:
+
+**الطريقة 1: تحديث عند استقبال رسالة جديدة**
+```json
+POST /api/webhook/message
+{
+  "platform": "whatsapp",
+  "platformId": "966501234567",
+  "customerName": "أحمد محمد",
+  "content": "الرسالة الجديدة",
+  "instanceName": "WhatsApp_Support",
+  "sentiment": "satisfied"  // يتم تحديد sentiment بناءً على تحليل جميع المحادثات
+}
+```
+
+**الطريقة 2: تحديث sentiment فقط لعميل موجود**
+يمكن لـ n8n إرسال رسالة فارغة أو placeholder فقط لتحديث sentiment:
+```json
+POST /api/webhook/message
+{
+  "platform": "whatsapp",
+  "platformId": "966501234567",
+  "customerName": "أحمد محمد",
+  "content": "[sentiment_update]",  // رسالة placeholder
+  "sentiment": "satisfied"  // التقييم الجديد بعد مراجعة جميع المحادثات
+}
+```
+
+### مثال workflow في n8n لتحليل رضا العميل:
+
+1. **Trigger**: جدولة (مثلاً كل ساعة) أو عند استقبال رسالة جديدة
+2. **Get Customer Messages**: جلب جميع رسائل العميل من التطبيق
+   ```
+   GET /api/conversations?platform=whatsapp&platformId=966501234567
+   ```
+3. **AI Agent Analysis**: تحليل جميع الرسائل باستخدام AI:
+   - مراجعة نبرة الرسائل
+   - البحث عن كلمات إيجابية/سلبية
+   - تقييم مستوى الرضا العام
+4. **Update Sentiment**: إرسال التقييم المحدث للتطبيق
+   ```
+   POST /api/webhook/message
+   ```
+
+### API Endpoints للعملاء
+
+```
+GET /api/customers  // جلب جميع العملاء مع sentiment
+```
