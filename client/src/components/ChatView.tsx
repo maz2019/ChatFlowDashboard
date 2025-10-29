@@ -26,6 +26,15 @@ export default function ChatView({ conversation, onMessageSent }: ChatViewProps)
       return response.json();
     },
   });
+  // 🔄 تحديث تلقائي كل 5 ثواني
+  useEffect(() => {
+    const interval = setInterval(() => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/conversations", conversation.id, "messages"],
+      });
+    }, 500); // يحدث كل 5 ثواني
+    return () => clearInterval(interval);
+  }, [conversation.id]);
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
