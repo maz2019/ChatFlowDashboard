@@ -39,6 +39,7 @@ export const conversations = pgTable("conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
   platform: text("platform").notNull(),
+  instanceName: text("instance_name"),
   status: text("status").notNull().default("active"),
   lastMessage: text("last_message"),
   lastMessageTime: timestamp("last_message_time").defaultNow().notNull(),
@@ -93,4 +94,17 @@ export interface WebhookMessage {
   customerName: string;
   content: string;
   customerAvatar?: string;
+  instanceName?: string;
+}
+
+export interface WebhookSendResponse {
+  success: boolean;
+  message: Message;
+  sendTo: {
+    instanceName: string;
+    recipientNumber: string;
+    message: string;
+    platform: Platform;
+    customerName: string;
+  };
 }
