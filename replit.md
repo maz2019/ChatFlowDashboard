@@ -7,7 +7,8 @@
 - ✅ واجهة عربية كاملة بنظام RTL
 - ✅ قاعدة بيانات PostgreSQL للمحادثات والرسائل
 - ✅ API endpoints جاهزة للاستخدام
-- ✅ Webhook endpoints للربط مع n8n
+- ✅ Webhook endpoints للربط مع n8n و Evolution API
+- ✅ دعم Evolution API لإرسال واستقبال رسائل واتساب
 - ✅ لوحة إحصائيات تفاعلية
 - ✅ نظام محادثات فوري
 - ✅ دعم منصات متعددة
@@ -47,9 +48,9 @@ PATCH /api/messages/:id/read
 GET /api/stats
 ```
 
-## الربط مع n8n
+## الربط مع n8n و Evolution API
 
-### 1. استقبال الرسائل من n8n
+### 1. استقبال الرسائل من n8n / Evolution API
 
 يمكنك إرسال الرسائل الواردة من المنصات المختلفة إلى:
 
@@ -64,9 +65,12 @@ POST /api/webhook/message
   "platformId": "966501234567",
   "customerName": "أحمد محمد",
   "content": "مرحباً، لدي استفسار",
-  "customerAvatar": "https://example.com/avatar.jpg"
+  "customerAvatar": "https://example.com/avatar.jpg",
+  "instanceName": "WhatsApp_Support"
 }
 ```
+
+**ملاحظة:** حقل `instanceName` اختياري ومخصص لـ Evolution API لتحديد اسم الـ instance المستخدم.
 
 **Response:**
 ```json
@@ -116,10 +120,15 @@ POST /api/webhook/send
   "sendTo": {
     "platform": "whatsapp",
     "platformId": "966501234567",
-    "customerName": "أحمد محمد"
+    "customerName": "أحمد محمد",
+    "instanceName": "WhatsApp_Support",
+    "recipientNumber": "966501234567",
+    "message": "شكراً على تواصلك"
   }
 }
 ```
+
+**ملاحظة:** الـ response يحتوي على جميع البيانات المطلوبة لـ Evolution API لإرسال الرسالة.
 
 ### مثال تدفق n8n
 
@@ -141,7 +150,7 @@ POST /api/webhook/send
    - id, name, platform, platformId, avatar, status, createdAt
 
 2. **conversations** - المحادثات
-   - id, customerId, platform, status, lastMessage, lastMessageTime, unreadCount, createdAt
+   - id, customerId, platform, instanceName, status, lastMessage, lastMessageTime, unreadCount, createdAt
 
 3. **messages** - الرسائل
    - id, conversationId, sender, content, timestamp, read
@@ -165,12 +174,28 @@ POST /api/webhook/send
 - ✅ الواجهة الأمامية تعمل بنظام RTL كامل
 - ✅ دعم WebSocket للاتصال بقاعدة بيانات Neon PostgreSQL
 
-## دعم n8n
+## دعم n8n و Evolution API
 
 الـ webhooks الموجودة تسمح بـ:
-- ✅ استقبال رسائل من n8n
+- ✅ استقبال رسائل من n8n و Evolution API
+- ✅ حفظ instanceName للربط مع Evolution API
 - ✅ إنشاء عملاء تلقائياً
 - ✅ إنشاء محادثات تلقائياً
-- ✅ إرسال الردود إلى n8n
+- ✅ إرسال الردود إلى n8n و Evolution API
 - ✅ تتبع حالة المحادثات
-- ✅ احتساب الرسائل غير المقروءة
+- ✅ احتساب الرسائل غير المقروءة بشكل دقيق
+- ✅ تحديث lastMessage و lastMessageTime تلقائياً
+
+## معلومات تقنية
+
+### Data Consistency
+- ✅ عند إنشاء محادثة جديدة، يتم البدء بـ `unreadCount: 0`
+- ✅ `createMessage` مسؤول عن تحديث `lastMessage`, `lastMessageTime`, و `unreadCount`
+- ✅ webhook/message يرجع البيانات المحدثة بعد حفظ الرسالة
+- ✅ لا يوجد مشكلة double increment في unreadCount
+
+### Evolution API Integration
+- ✅ حقل `instanceName` يُحفظ في جدول conversations
+- ✅ webhook/message يستقبل instanceName اختيارياً
+- ✅ webhook/send يرجع instanceName + recipientNumber + message
+- ✅ يمكن backfill instanceName للمحادثات القديمة
