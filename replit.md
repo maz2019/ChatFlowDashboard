@@ -10,7 +10,7 @@
 - ✅ Webhook endpoints للربط مع n8n و Evolution API
 - ✅ دعم Evolution API لإرسال واستقبال رسائل واتساب
 - ✅ تحليل رضا العملاء بالذكاء الاصطناعي (n8n AI Agent)
-- ✅ صفحة تقارير متقدمة لعرض إحصائيات الرضا
+- ✅ صفحة تقارير متقدمة لعرض إحصائيات الرضا مع تصفية حسب الفترة الزمنية
 - ✅ لوحة إحصائيات تفاعلية
 - ✅ نظام محادثات فوري
 - ✅ دعم منصات متعددة
@@ -48,8 +48,15 @@ PATCH /api/messages/:id/read
 ### الإحصائيات
 ```
 GET /api/stats
-GET /api/stats/sentiment
+GET /api/stats/sentiment?period={period}
 ```
+
+**Query Parameters:**
+- `period` (اختياري): `today` | `week` | `month` | `all` (الافتراضي: `all`)
+  - `today`: عملاء اليوم فقط
+  - `week`: عملاء آخر 7 أيام
+  - `month`: عملاء آخر 30 يوم
+  - `all`: جميع العملاء
 
 ## الربط مع n8n و Evolution API
 
